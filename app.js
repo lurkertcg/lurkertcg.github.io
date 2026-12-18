@@ -30,13 +30,23 @@ function bestand(t, code) {
 }
 
 function rangliste(code) {
-  const l = trainer.map(t => {
+  const l = trainer.filter(t => !t.immer).map(t => {      // der Streamer hat jede Karte und steht ausser Konkurrenz
     const b = bestand(t, code);
     return { t, verschieden: b.size, gesamt: [...b.values()].reduce((a, x) => a + x, 0) };
   }).filter(x => x.verschieden > 0);
   l.sort((a, b) => b.verschieden - a.verschieden || b.gesamt - a.gesamt || a.t.name.localeCompare(b.t.name));
   l.forEach((x, i) => { x.platz = i && l[i - 1].verschieden === x.verschieden ? l[i - 1].platz : i + 1; });
   return l;
+}
+
+// Die Sammlung des Streamers: alles, was im Stream gezogen wurde
+function komplett() {
+  const t = trainer.find(x => x.immer && bestand(x, set.code).size);
+  if (!t) return null;
+  return el('div', { class: 'reihe komplett' }, el('a', { href: link(t) },
+    el('span', { class: 'mini', 'aria-hidden': 'true' }, ...beste(t, 3).map(k => kartenbild(k))),
+    el('span', { class: 'text' }, el('b', null, 'Every card we opened')),
+    el('span', { class: 'menge' }, el('b', null, String(bestand(t, set.code).size)), ' / ' + set.karten.length)));
 }
 
 function finde(name) {
@@ -152,6 +162,7 @@ function startseite() {
         el('p', null, set.name + (l.length ? ' · ' + zahl(gesamt) + (gesamt === 1 ? ' card' : ' cards') + ' collected so far' : ''))),
       setWahl(),
       podest,
+      komplett(),
       l.length > 3 ? reihe : null,
       l.length > oben.length ? el('p', { class: 'hinweis' }, 'and ' + zahl(l.length - oben.length) + ' more. Use the search to find yourself.') : null,
       el('section', { class: 'mitmachen' },
@@ -233,7 +244,7 @@ function sammlung(t) {
     el('section', { class: 'szene profil' }, ...meer(
       el('div', { class: 'innen breite' },
         el('div', null, zurueck(), el('h1', null, t.name),
-          el('p', { class: 'rangtext' }, platz ? 'Number ' + platz + ' of ' + zahl(alle.length) + (alle.length === 1 ? ' collector' : ' collectors') : 'No cards from this set yet')),
+          el('p', { class: 'rangtext' }, t.immer ? 'Every card we opened on stream' : platz ? 'Number ' + platz + ' of ' + zahl(alle.length) + (alle.length === 1 ? ' collector' : ' collectors') : 'No cards from this set yet')),
         faecher(beste(t, 5), true)))),
     unterwasser(
       el('div', { class: 'sammlung' },

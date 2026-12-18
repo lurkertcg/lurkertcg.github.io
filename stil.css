@@ -99,6 +99,11 @@ h1, h2 { line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; font-we
 .reihe .wer { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reihe .menge { font-variant-numeric: tabular-nums; }
 .reihe .menge b { font-size: 20px; }
+.reihe.komplett { margin: 14px 0; }
+.reihe.komplett a { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 68px; padding-left: 16px; background: #fff; color: var(--tinte); }
+.reihe.komplett .text b { font-size: 18px; }
+.reihe.komplett a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.reihe.komplett .menge b { text-decoration: none !important; }
 .mini { display: flex; width: 78px; }
 .mini .bild { width: 34px; flex: none; border-radius: 3px; padding: 2px; box-shadow: 0 0 0 1px rgba(8, 14, 34, 0.7); }
 .mini .bild + .bild { margin-left: -12px; }
@@ -222,6 +227,7 @@ button.glanz:focus-visible { outline-offset: 3px; }
   .mitmachen { grid-template-columns: minmax(0, 1fr); margin-top: 48px; }
   .mini { display: none; }
   .reihe a { grid-template-columns: 28px minmax(0, 1fr) auto; min-height: 52px; }
+  .reihe.komplett a { grid-template-columns: minmax(0, 1fr) auto; }
   .suche button { padding: 0 14px; }
   .wahl button { padding: 0 12px; }
   #suchplatz { flex: 1 1 100%; }
