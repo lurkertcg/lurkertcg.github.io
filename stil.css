@@ -213,8 +213,8 @@ button.glanz:focus-visible { outline-offset: 3px; }
 .lupe h2 { margin: 0 0 6px; font-size: 26px; }
 .lupe p { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 16px; color: #d3def3; }
 .lupe p img { height: 18px; width: auto; }
-.lupe .text button { height: 44px; padding: 0 28px; font: inherit; font-weight: 700; cursor: pointer; color: var(--tinte); background: #fff; border: 0; border-radius: 12px; }
-.lupe .text button:hover { background: #e6ecf8; }
+.lupe .text > button { height: 44px; padding: 0 28px; font: inherit; font-weight: 700; cursor: pointer; color: var(--tinte); background: #fff; border: 0; border-radius: 12px; }
+.lupe .text > button:hover { background: #e6ecf8; }
 .lupe.fehlt .bild .foto { opacity: 0.6; }
 .fuss { color: var(--leise); font-size: 13px; padding-top: 56px; padding-bottom: 32px; }
 .fuss p { margin: 0 0 6px; max-width: 75ch; }
@@ -237,4 +237,48 @@ button.glanz:focus-visible { outline-offset: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Tauschen, Wunschkarten, Set-Rennen ---------- */
+.knopf { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; font-weight: 700; text-decoration: none; color: var(--tinte); background: #fff; border-radius: 14px; box-shadow: 0 5px 0 #0c1838; }
+.knopf:hover { background: #e6ecf8; }
+.zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; margin-top: 56px; }
+.rennen h2, .tausch h2, .wunsch h2 { font-size: clamp(22px, 3vw, 28px); margin: 0 0 8px; }
+.rennen p { margin: 0 0 16px; color: #c3d0ea; max-width: 46ch; }
+.rennen .offen b { color: var(--gold); }
+.halle { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.halle a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 4px 16px 4px 8px; color: #2a1d00; text-decoration: none; background: linear-gradient(#ffe08a, #f5b93a); border-radius: 10px; }
+.halle b { font-size: 20px; text-align: right; }
+.halle .wer { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.halle a:hover .wer { text-decoration: underline; text-underline-offset: 3px; }
+.wunsch { margin-top: 36px; }
+.karten.klein { grid-template-columns: repeat(auto-fill, minmax(84px, 112px)); margin-top: 14px; }
+.kopier { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; padding: 6px; background: #fff; color: var(--tinte); border-radius: 16px; box-shadow: 0 5px 0 #0c1838; text-align: left; }
+.kopier code { flex: 1; padding: 0 12px; font: inherit; font-weight: 700; overflow-wrap: anywhere; user-select: all; }
+.kopier button, .ich button { flex: none; height: 44px; min-width: 92px; padding: 0 16px; font: inherit; font-weight: 700; cursor: pointer; color: #fff; background: var(--tinte); border: 0; border-radius: 11px; }
+.kopier button:hover { background: #24397a; }
+.tausch { margin-top: 12px; }
+.tausch .suche { max-width: 480px; }
+.tausch h2 { margin-top: 36px; }
+.ich { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 16px; color: #c3d0ea; }
+.ich b { color: var(--text); }
+.ich button { min-width: 0; height: 36px; padding: 0 12px; margin-left: 6px; background: rgba(8, 14, 34, 0.6); }
+.ich button:hover { background: rgba(8, 14, 34, 0.9); }
+.tausch .zurueck { border: 0; font: inherit; font-weight: 700; cursor: pointer; background: #fff; }
+.tausch .wahl { margin: 14px 0 26px; }
+.erklaer { margin: 18px 0 0; color: #c3d0ea; max-width: 60ch; }
+.erklaer .befehl { padding: 1px 7px 2px; background: #fff; color: var(--tinte); }
+.handel { display: grid; grid-template-columns: minmax(0, 190px) 44px minmax(0, 190px); align-items: center; gap: 14px; margin-top: 24px; }
+.seite { text-align: center; }
+.seite p { margin: 0 0 8px; color: #c3d0ea; }
+.seite > b { display: block; margin-top: 10px; overflow-wrap: anywhere; }
+.pfeil { height: 30px; background: var(--gold); clip-path: polygon(0 35%, 55% 35%, 55% 0, 100% 50%, 55% 100%, 55% 65%, 0 65%); }
+.marke { width: fit-content; margin: 6px 0 0; padding: 1px 8px; font-size: 12px; font-weight: 700; color: #2a1d00; background: var(--gold); border-radius: 8px; }
+.karte button[aria-pressed="true"] { outline: 4px solid var(--gold); outline-offset: 3px; }
+.lupe .knopf { margin-bottom: 8px; box-shadow: none; background: var(--gold); }
+.lupe p.klein { display: block; margin: 0 0 12px; font-size: 14px; }
+.lupe .kopier { margin: 0 auto 16px; box-shadow: none; }
+@media (max-width: 719px) {
+  .zwei { grid-template-columns: minmax(0, 1fr); margin-top: 44px; }
+  .handel { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); gap: 10px; }
 }

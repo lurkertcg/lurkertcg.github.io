@@ -8,6 +8,9 @@ const WERT = { K: 9, S3: 8, SH2: 7, S2: 6, SH1: 5, S1: 4, D4: 3, D3: 2, D2: 1, D
 const $ = id => document.getElementById(id);
 
 let sets = [], mitBildern = true, trainer = [], standZeit = null, set = null, filter = 'all', ersteAnzeige = true;
+let ruhm = [], laufend = '';                                  // Ruhmeshalle; Set, das gerade im Stream laeuft (nur darin wird getauscht)
+const tausch = { ich: '', will: 0, von: '', gibt: 0, alle: false };   // Auswahl auf der Tauschseite
+try { tausch.ich = localStorage.getItem('name') || ''; } catch (e) { /* ohne Speicher geht es auch */ }
 
 // Kleiner Helfer: el('p', {class: 'x'}, 'Text', kind)
 function el(art, eigenschaften, ...kinder) {
@@ -28,6 +31,15 @@ function bestand(t, code) {
   }
   return b;
 }
+
+// Nur was mindestens doppelt da ist, darf getauscht werden (gleiche Regel wie im Bot)
+function doppelte(t) {
+  const b = new Map();
+  for (const [nr, n] of Object.entries((t.karten || {})[laufend] || {})) if (n > 1 && /^\d+$/.test(nr)) b.set(+nr, n);
+  return b;
+}
+const wuensche = t => ((t.will || {})[laufend] || []).map(Number);
+const mitDoppelter = (nr, ausser) => trainer.filter(t => t !== ausser && doppelte(t).has(nr));
 
 function rangliste(code) {
   const l = trainer.filter(t => !t.immer).map(t => {      // der Streamer hat jede Karte und steht ausser Konkurrenz
@@ -126,7 +138,28 @@ function neigen(g, groesse = 1.07) {
 // Himmel, Sonne und vier Wellen; der Inhalt steckt zwischen den hinteren und den vorderen Wellen
 const meer = (...inhalt) => [el('div', { class: 'sonne' }), el('div', { class: 'welle w1' }), el('div', { class: 'welle w2' }), ...inhalt, el('div', { class: 'welle w3' }), el('div', { class: 'welle w4' })];
 
+// Befehl zum Kopieren; ohne Zwischenablage wird der Text markiert
+function kopierbar(befehl) {
+  const text = el('code', null, befehl), knopf = el('button', { type: 'button' }, 'Copy');
+  knopf.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(befehl); knopf.textContent = 'Copied!'; setTimeout(() => { knopf.textContent = 'Copy'; }, 1800); }
+    catch (e) { getSelection().selectAllChildren(text); }
+  });
+  return el('div', { class: 'kopier' }, text, knopf);
+}
+
 // ---------- Startseite ----------
+// Wer zuerst alle Karten hat, bleibt fuer immer stehen
+function setRennen(l) {
+  const fertig = ruhm.filter(x => x.set === set.code), von = set.karten.length;
+  const halle = el('ol', { class: 'halle' });
+  fertig.forEach((x, i) => halle.append(el('li', null, el('a', { href: link(x) }, el('b', null, String(i + 1)), el('span', { class: 'wer' }, x.name),
+    el('time', { datetime: x.zeit }, new Date(x.zeit).toLocaleDateString('en-GB', { dateStyle: 'medium' }))))));
+  return el('section', { class: 'rennen' }, el('h2', null, 'Set Race'),
+    el('p', null, 'Collect all ' + von + ' cards of ' + set.name + ' and your name stays here forever.'),
+    fertig.length ? halle : el('p', { class: 'offen' }, el('b', null, 'First place is still open.'), l.length ? ' Closest so far: ' + l[0].t.name + ' with ' + l[0].verschieden + ' / ' + von + '.' : ' It could be you.'));
+}
+
 function startseite() {
   const l = rangliste(set.code), oben = l.slice(0, 100), von = set.karten.length;
   const podest = el('ol', { class: 'podest' }), reihe = el('ol', { class: 'reihe', start: '4' });
@@ -165,6 +198,10 @@ function startseite() {
       komplett(),
       l.length > 3 ? reihe : null,
       l.length > oben.length ? el('p', { class: 'hinweis' }, 'and ' + zahl(l.length - oben.length) + ' more. Use the search to find yourself.') : null,
+      el('section', { class: 'zwei' }, setRennen(l),
+        el('section', { class: 'rennen' }, el('h2', null, 'Swap duplicates'),
+          el('p', null, 'Got a card twice? Trade it for one you are missing. Pick your swap here, send it in the live chat, done.'),
+          el('a', { class: 'knopf', href: '#swap' }, 'Find a swap'))),
       el('section', { class: 'mitmachen' },
         el('div', null, el('h2', null, 'How to join'),
           el('p', null, 'No sign-up needed. Your collection belongs to your YouTube name and stays after the stream. New cards show up here after about 5 minutes.')),
@@ -177,11 +214,11 @@ function startseite() {
 }
 
 // ---------- Sammlung ----------
-function kartenfeld(k, n, i) {
+function kartenfeld(k, n, i, beiKlick) {
   const knopf = el('button', { type: 'button', class: glanzArt(k, n), 'aria-label': 'Show ' + k.name + ' large' }, kartenbild(k),
     n > 1 ? el('span', { class: 'mal', 'aria-hidden': 'true' }, '×' + zahl(n)) : null);
   if (n) neigen(knopf, 1.18);
-  knopf.addEventListener('click', () => lupe(k, n));
+  knopf.addEventListener('click', beiKlick || (() => lupe(k, n)));
   const feld = el('li', { class: 'karte' + (n ? '' : ' fehlt') }, knopf,
     el('p', { class: 'titel' }, el('span', null, k.nr + ' '), k.name,
       el('span', { class: 'nurVorlesen' }, ', ' + STUFENNAME[k.code] + ', ' + (n ? 'collected ' + (n > 1 ? n + ' times' : 'once') : 'missing'))));
@@ -198,7 +235,12 @@ function lupe(k, n) {
     el('div', { class: 'text' }, el('h2', null, k.name),
       el('p', null, el('img', { src: 'symbole/' + k.code + '.png', alt: STUFENNAME[k.code] }), 'No. ' + k.nr + ' · ' + (n ? 'collected ' + (n > 1 ? zahl(n) + ' times' : 'once') : 'still missing')),
       el('button', { type: 'button' }, 'Close')));
-  d.addEventListener('click', e => { if (e.target === d || e.target.closest('.text button')) d.close(); });
+  if (set.code === laufend) {
+    const leute = mitDoppelter(k.nr, null).length, zu = d.querySelector('.text > button');
+    if (leute) zu.before(el('a', { class: 'knopf', href: '#swap/' + k.nr }, 'Swap for this card'), el('p', { class: 'klein' }, leute + (leute === 1 ? ' collector has' : ' collectors have') + ' a spare one.'));
+    if (!n) zu.before(el('p', { class: 'klein' }, 'Want this card? Put it on your wish list in the live chat:'), kopierbar('!want ' + k.nr));
+  }
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('.text > button')) d.close(); });
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
@@ -220,6 +262,98 @@ function kartenbereich(b) {
   };
   male();
   return bereich;
+}
+
+function wunschliste(t) {
+  const l = set.code === laufend ? wuensche(t).map(nr => set.karten.find(k => k.nr === nr)).filter(Boolean) : [];
+  if (!l.length) return null;
+  const karten = el('ul', { class: 'karten klein' });
+  nachWert(l).forEach((k, i) => karten.append(kartenfeld(k, 0, i)));
+  return el('section', { class: 'wunsch' }, el('h2', null, 'Wish list'), karten);
+}
+
+// ---------- Tauschen ----------
+// Schritt 1: Name. Schritt 2: Karte aussuchen, die jemand doppelt hat. Schritt 3: von wem und wogegen -> fertiger Befehl fuer den Chat.
+function tauschseite() {
+  set = sets.find(s => s.code === laufend) || set;
+  const ort = el('div', { class: 'tausch' });
+  const male = () => ort.replaceChildren(...tauschInhalt(male));
+  male();
+  return [
+    el('section', { class: 'szene profil' }, ...meer(el('div', { class: 'innen breite' },
+      el('div', null, zurueck(), el('h1', null, 'Swap duplicates'), el('p', { class: 'rangtext' }, 'Same rarity, and you both keep your last copy.')), faecher([], false)))),
+    unterwasser(ort)
+  ];
+}
+
+function tauschName(male, falsch) {
+  const eingabe = el('input', { type: 'text', 'aria-label': 'Your YouTube name', placeholder: 'Your YouTube name', value: tausch.ich, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: '40', list: 'tauschnamen' });
+  const form = el('form', { class: 'suche' }, eingabe, el('datalist', { id: 'tauschnamen' }, ...trainer.slice(0, 300).map(t => el('option', { value: t.name }))), el('button', { type: 'submit' }, 'Continue'));
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    tausch.ich = eingabe.value.trim().replace(/^@/, '');
+    try { localStorage.setItem('name', tausch.ich); } catch (f) { /* egal */ }
+    male();
+  });
+  return [el('h2', null, 'Who are you?'), form, falsch ? el('p', { class: 'hinweis' }, 'No cards found for this name. Use the name shown in the live chat. Just joined? New cards show up here after about 5 minutes.') : null].filter(Boolean);
+}
+
+function tauschInhalt(male) {
+  const ich = tausch.ich ? finde(tausch.ich) : null;
+  if (!ich) return tauschName(male, !!tausch.ich);
+  const meine = doppelte(ich), habe = bestand(ich, laufend), karte = nr => set.karten.find(k => k.nr === nr), will = wuensche(ich);
+  const gegen = k => set.karten.filter(x => x.code === k.code && x.nr !== k.nr && meine.has(x.nr));      // was ich dafuer geben koennte
+  const kopf = el('p', { class: 'ich' }, 'Swapping as ', el('b', null, ich.name), ' ', el('button', { type: 'button' }, 'Change'));
+  kopf.querySelector('button').addEventListener('click', () => { tausch.ich = ''; tausch.will = 0; male(); });
+
+  const ziel = tausch.will ? karte(tausch.will) : null;
+  if (ziel) {
+    const zurListe = el('button', { type: 'button', class: 'zurueck' }, 'Pick another card');
+    zurListe.addEventListener('click', () => { tausch.will = 0; if (location.hash !== '#swap') history.replaceState(null, '', '#swap'); male(); });
+    const leute = mitDoppelter(ziel.nr, ich), geben = gegen(ziel);
+    if (!leute.length) return [kopf, zurListe, el('p', { class: 'hinweis' }, 'Nobody has a spare ' + ziel.name + ' right now. Put it on your wish list in the live chat:'), kopierbar('!want ' + ziel.nr)];
+    if (!geben.length) return [kopf, zurListe, el('p', { class: 'hinweis' }, 'You need a spare card with ' + STUFENNAME[ziel.code] + ' to swap for ' + ziel.name + '. Keep collecting!')];
+    // Zuerst Leute, denen eine meiner Doppelten fehlt
+    const fehltIhm = (t, k) => !bestand(t, laufend).has(k.nr), nutzen = t => geben.filter(k => wuensche(t).includes(k.nr)).length * 100 + geben.filter(k => fehltIhm(t, k)).length;
+    leute.sort((a, b) => nutzen(b) - nutzen(a) || a.name.localeCompare(b.name));
+    const von = leute.find(t => t.name === tausch.von) || leute[0];
+    const rang = k => (wuensche(von).includes(k.nr) ? 2 : fehltIhm(von, k) ? 1 : 0);
+    geben.sort((a, b) => rang(b) - rang(a) || meine.get(b.nr) - meine.get(a.nr));
+    const gibt = geben.find(k => k.nr === tausch.gibt) || geben[0];
+    const seite = (titel, k) => el('div', { class: 'seite' }, el('p', null, titel), el('div', { class: glanzArt(k, 1) }, kartenbild(k, true)), el('b', null, k.name));
+    const auswahl = el('ul', { class: 'karten klein' });
+    geben.forEach((k, i) => {
+      const feld = kartenfeld(k, meine.get(k.nr), i, () => { tausch.gibt = k.nr; male(); });
+      feld.firstChild.setAttribute('aria-pressed', String(k === gibt));
+      feld.firstChild.setAttribute('aria-label', 'Give ' + k.name);
+      if (rang(k)) feld.append(el('p', { class: 'marke' }, rang(k) > 1 ? 'On the wish list' : 'Missing there'));
+      auswahl.append(feld);
+    });
+    return [kopf, zurListe,
+      el('div', { class: 'handel' }, seite('You give', gibt), el('span', { class: 'pfeil', 'aria-hidden': 'true' }), seite('You get', ziel)),
+      el('h2', null, 'Send this in the live chat'),
+      kopierbar('!swap ' + gibt.nr + ' for ' + ziel.nr + ' with ' + von.name),
+      el('p', { class: 'erklaer' }, von.name + ' then has 15 minutes to type ', el('code', { class: 'befehl' }, '!accept'), '. Swaps only work while we are live.'),
+      leute.length > 1 ? el('h2', null, 'Swap with') : null,
+      leute.length > 1 ? wahl('Swap with', leute.slice(0, 12).map(t => [t.name, t.name]), von.name, n => { tausch.von = n; tausch.gibt = 0; male(); }) : null,
+      geben.length > 1 ? el('h2', null, 'Your spare cards') : null,
+      geben.length > 1 ? auswahl : null].filter(Boolean);
+  }
+
+  if (!meine.size) return [kopf, el('p', { class: 'hinweis' }, 'You have no duplicates yet. Once you own a card twice, you can swap it here.')];
+  const moeglich = nachWert(set.karten.filter(k => mitDoppelter(k.nr, ich).length && gegen(k).length));
+  const neu = moeglich.filter(k => !habe.has(k.nr)), zeigen = tausch.alle ? moeglich : neu;
+  zeigen.sort((a, b) => will.includes(b.nr) - will.includes(a.nr));
+  const liste = el('ul', { class: 'karten' });
+  zeigen.forEach((k, i) => {
+    const feld = kartenfeld(k, 1, i, () => { tausch.will = k.nr; tausch.von = ''; tausch.gibt = 0; male(); document.querySelector('.tausch').scrollIntoView(); });
+    feld.firstChild.setAttribute('aria-label', 'Swap for ' + k.name);
+    if (will.includes(k.nr)) feld.append(el('p', { class: 'marke' }, 'On your wish list'));
+    liste.append(feld);
+  });
+  return [kopf, el('h2', null, 'Which card do you want?'),
+    wahl('Show', [[false, 'Missing ' + neu.length], [true, 'All ' + moeglich.length]], tausch.alle, a => { tausch.alle = a; male(); }),
+    zeigen.length ? liste : el('p', { class: 'hinweis' }, moeglich.length ? 'Nobody has a spare of the cards you are missing. Look at all cards instead.' : 'No swap possible right now. Check back after a few more packs.')];
 }
 
 const zurueck = () => el('a', { class: 'zurueck', href: '#/' }, 'All collectors');
@@ -252,6 +386,7 @@ function sammlung(t) {
           el('span', { class: 'gross' }, String(b.size), el('span', null, ' / ' + von)),
           el('span', { class: 'klein' }, set.name + ' · ' + zahl(gesamt) + (gesamt === 1 ? ' card' : ' cards') + ' in total')),
         el('div', { class: 'becken' + (b.size >= von ? ' voll' : ''), 'aria-hidden': 'true' }, pegel), stufen),
+      wunschliste(t),
       setWahl(), kartenbereich(b))
   ];
 }
@@ -273,12 +408,13 @@ function nameAusAdresse() {
   try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
 }
 function zeige() {
-  const name = nameAusAdresse(), t = name ? finde(name) : null, suche = $('suche');
-  document.title = (t ? t.name + ' – ' : '') + 'Lurker TCG Pokédex';
+  const name = nameAusAdresse(), t = name ? finde(name) : null, suche = $('suche'), swap = location.hash.match(/^#swap(?:\/(\d+))?$/);
+  if (swap && swap[1]) tausch.will = +swap[1];
+  document.title = (swap ? 'Swap duplicates – ' : t ? t.name + ' – ' : '') + 'Lurker TCG Pokédex';
   $('suchplatz').append(suche);
-  $('inhalt').replaceChildren(...(t ? sammlung(t) : name ? nichtGefunden(name) : startseite()));
-  $('leiste').hidden = !name;
-  if (!name) $('suchplatzGross').append(suche);        // auf der Startseite steht die Suche mitten im Titelbild
+  $('inhalt').replaceChildren(...(swap ? tauschseite() : t ? sammlung(t) : name ? nichtGefunden(name) : startseite()));
+  $('leiste').hidden = !name && !swap;
+  if (!name && !swap) $('suchplatzGross').append(suche);        // auf der Startseite steht die Suche mitten im Titelbild
   ersteAnzeige = false;
 }
 function zeigeAlter() {
@@ -291,7 +427,7 @@ async function holeStand() {
   const r = await fetch('daten/stand.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
   if (!r.ok) throw new Error('stand.json ' + r.status);
   const d = await r.json();
-  trainer = d.trainer || [];
+  trainer = d.trainer || []; ruhm = d.ruhm || []; laufend = d.set || '';
   standZeit = d.zeit ? new Date(d.zeit) : null;
   return d;
 }
@@ -322,14 +458,14 @@ $('feld').addEventListener('input', () => {
 });
 window.addEventListener('hashchange', () => {
   if (!set) return;
-  filter = 'all'; ersteAnzeige = true;
+  filter = 'all'; ersteAnzeige = true; tausch.will = 0; tausch.von = ''; tausch.gibt = 0;
   document.querySelectorAll('dialog').forEach(d => d.close());
   zeige(); window.scrollTo(0, 0); $('inhalt').focus({ preventScroll: true });
 });
 
 // Alle 5 Minuten neu laden, solange die Seite sichtbar ist und niemand gerade tippt; Scroll-Position bleibt erhalten.
 async function auffrischen() {
-  if (document.hidden || !set || document.activeElement === $('feld')) return;
+  if (document.hidden || !set || (document.activeElement && document.activeElement.tagName === 'INPUT') || document.querySelector('dialog[open]')) return;
   const vorher = standZeit && standZeit.getTime();
   try { await holeStand(); } catch (e) { return; }
   if (!standZeit || standZeit.getTime() !== vorher) { const y = window.scrollY; zeige(); window.scrollTo(0, y); }
