@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'">
+<title>Lurker TCG Pokédex</title>
+<meta name="description" content="Type !join in the YouTube live chat and collect every card we open. Look up your collection here.">
+<meta name="theme-color" content="#f4604d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stil.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="leiste" id="leiste" hidden>
+  <a class="heim" href="#/"><img src="logo.svg" alt="Lurker TCG, start page" width="155" height="36"></a>
+  <div id="suchplatz">
+    <form class="suche" id="suche" role="search">
+      <label class="nurVorlesen" for="feld">Your YouTube name</label>
+      <input id="feld" type="search" placeholder="Your YouTube name" autocomplete="off" autocapitalize="none" spellcheck="false" list="vorschlaege" maxlength="40">
+      <datalist id="vorschlaege"></datalist>
+      <button type="submit">Show my cards</button>
+    </form>
+  </div>
+</header>
+
+<main id="inhalt" tabindex="-1"><p class="hinweis breite">Loading…</p></main>
+
+<footer class="fuss breite">
+  <p id="stand"></p>
+  <p>Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, Nintendo, Creatures, GAME FREAK or DeNA. Pokémon and card images belong to their respective owners.</p>
+</footer>
+<noscript><p class="hinweis breite">This page needs JavaScript to show the collections.</p></noscript>
+</body>
+</html>
