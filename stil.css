@@ -239,6 +239,12 @@ button.glanz:focus-visible { outline-offset: 3px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+/* ---------- Karten zum Tauschen mit dem Streamer: orangener Punkt = sofort ---------- */
+.bereit { display: inline-block; width: 13px; height: 13px; margin-right: 8px; border-radius: 50%; background: #ff8a1f; box-shadow: 0 0 0 2px #fff; }
+.karte > .bereit { position: absolute; z-index: 2; left: 5px; top: 5px; width: 18px; height: 18px; margin: 0; box-shadow: 0 0 0 3px #fff, 0 3px 8px 2px rgba(6, 12, 32, 0.5); pointer-events: none; }
+.sofort { display: block; font-size: 14px; }
+.sofort .bereit { width: 11px; height: 11px; margin-right: 6px; box-shadow: none; }
+
 /* ---------- Tauschen, Wunschkarten, Set-Rennen ---------- */
 .knopf { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; font-weight: 700; text-decoration: none; color: var(--tinte); background: #fff; border-radius: 14px; box-shadow: 0 5px 0 #0c1838; }
 .knopf:hover { background: #e6ecf8; }

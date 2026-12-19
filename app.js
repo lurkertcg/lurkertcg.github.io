@@ -8,6 +8,7 @@ const WERT = { K: 9, S3: 8, SH2: 7, S2: 6, SH1: 5, S1: 4, D4: 3, D3: 2, D2: 1, D
 const $ = id => document.getElementById(id);
 
 let sets = [], mitBildern = true, trainer = [], standZeit = null, set = null, filter = 'all', ersteAnzeige = true;
+let vorrat = new Map(), nurBereit = false;                     // Karten zum Tauschen mit dem Streamer: Nummer -> [Anzahl, davon sofort]
 let ruhm = [], laufend = '';                                  // Ruhmeshalle; Set, das gerade im Stream laeuft (nur darin wird getauscht)
 const tausch = { ich: '', will: 0, von: '', gibt: 0, alle: false };   // Auswahl auf der Tauschseite
 try { tausch.ich = localStorage.getItem('name') || ''; } catch (e) { /* ohne Speicher geht es auch */ }
@@ -59,6 +60,16 @@ function komplett() {
     el('span', { class: 'mini', 'aria-hidden': 'true' }, ...beste(t, 3).map(k => kartenbild(k))),
     el('span', { class: 'text' }, el('b', null, 'Every card we opened')),
     el('span', { class: 'menge' }, el('b', null, String(bestand(t, set.code).size)), ' / ' + set.karten.length)));
+}
+
+// Hinweis auf die echten Karten, die der Streamer im Spiel tauschen kann
+function tauschbar() {
+  if (!vorrat.size || set.code !== laufend) return null;
+  const sofort = [...vorrat.values()].filter(v => v[1] > 0).length;
+  return el('div', { class: 'reihe komplett' }, el('a', { href: '#trade' },
+    el('span', { class: 'mini', 'aria-hidden': 'true' }, ...nachWert(set.karten.filter(k => vorrat.has(k.nr))).slice(0, 3).map(k => kartenbild(k))),
+    el('span', { class: 'text' }, el('b', null, 'Trade with Lurker'), sofort ? el('span', { class: 'sofort' }, el('i', { class: 'bereit', 'aria-hidden': 'true' }), sofort + ' ready now') : null),
+    el('span', { class: 'menge' }, el('b', null, String(vorrat.size)), vorrat.size === 1 ? ' card' : ' cards')));
 }
 
 function finde(name) {
@@ -196,6 +207,7 @@ function startseite() {
       setWahl(),
       podest,
       komplett(),
+      tauschbar(),
       l.length > 3 ? reihe : null,
       l.length > oben.length ? el('p', { class: 'hinweis' }, 'and ' + zahl(l.length - oben.length) + ' more. Use the search to find yourself.') : null,
       el('section', { class: 'zwei' }, setRennen(l),
@@ -235,6 +247,10 @@ function lupe(k, n) {
     el('div', { class: 'text' }, el('h2', null, k.name),
       el('p', null, el('img', { src: 'symbole/' + k.code + '.png', alt: STUFENNAME[k.code] }), 'No. ' + k.nr + ' · ' + (n ? 'collected ' + (n > 1 ? zahl(n) + ' times' : 'once') : 'still missing')),
       el('button', { type: 'button' }, 'Close')));
+  if (set.code === laufend && vorrat.has(k.nr)) {
+    d.querySelector('.text > button').before(el('p', { class: 'klein' }, vorrat.get(k.nr)[1] ? el('i', { class: 'bereit', 'aria-hidden': 'true' }) : null,
+      vorrat.get(k.nr)[1] ? 'Lurker can trade this card right now. Type !trade in the live chat.' : 'Lurker has this card to trade. Type !trade in the live chat.'));
+  }
   if (set.code === laufend) {
     const leute = mitDoppelter(k.nr, null).length, zu = d.querySelector('.text > button');
     if (leute) zu.before(el('a', { class: 'knopf', href: '#swap/' + k.nr }, 'Swap for this card'), el('p', { class: 'klein' }, leute + (leute === 1 ? ' collector has' : ' collectors have') + ' a spare one.'));
@@ -270,6 +286,33 @@ function wunschliste(t) {
   const karten = el('ul', { class: 'karten klein' });
   nachWert(l).forEach((k, i) => karten.append(kartenfeld(k, 0, i)));
   return el('section', { class: 'wunsch' }, el('h2', null, 'Wish list'), karten);
+}
+
+// ---------- Karten des Streamers zum Tauschen im Spiel ----------
+// Orangener Punkt = liegt auf dem Account, der gerade eingeloggt ist. Auf welchem Account eine Karte liegt, steht bewusst nirgends.
+function vorratSeite() {
+  set = sets.find(s => s.code === laufend) || set;
+  const alle = nachWert(set.karten.filter(k => vorrat.has(k.nr))), bereit = alle.filter(k => vorrat.get(k.nr)[1] > 0), ort = el('div');
+  const male = () => {
+    const karten = el('ul', { class: 'karten' });
+    (nurBereit ? bereit : alle).forEach((k, i) => {
+      const [n, jetzt] = vorrat.get(k.nr), feld = kartenfeld(k, n, i);
+      if (jetzt) feld.append(el('i', { class: 'bereit', role: 'img', 'aria-label': 'Ready now' }));
+      karten.append(feld);
+    });
+    ort.replaceChildren(
+      wahl('Show', [[false, 'All ' + alle.length], [true, 'Ready now ' + bereit.length]], nurBereit, b => { nurBereit = b; male(); ort.querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); }),
+      karten.children.length ? karten : el('p', { class: 'hinweis' }, 'No card is ready right now. The other cards take a little longer.'));
+  };
+  male();
+  return [
+    el('section', { class: 'szene profil' }, ...meer(el('div', { class: 'innen breite' },
+      el('div', null, zurueck(), el('h1', null, 'Trade with Lurker'), el('p', { class: 'rangtext' }, 'Real cards for your own Pokémon TCG Pocket account.')), faecher(alle.slice(0, 5), true)))),
+    unterwasser(...(alle.length ? [
+      el('p', { class: 'erklaer' }, 'Pick a card, then type ', el('code', { class: 'befehl' }, '!trade'), ' in the live chat. You need a card of the same rarity to give back.'),
+      el('p', { class: 'erklaer' }, el('i', { class: 'bereit', 'aria-hidden': 'true' }), 'can be traded right away. All other cards take a little longer.'),
+      ort] : [el('p', { class: 'hinweis' }, 'No cards to trade yet. Check back after the next packs.')]))
+  ];
 }
 
 // ---------- Tauschen ----------
@@ -408,13 +451,13 @@ function nameAusAdresse() {
   try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
 }
 function zeige() {
-  const name = nameAusAdresse(), t = name ? finde(name) : null, suche = $('suche'), swap = location.hash.match(/^#swap(?:\/(\d+))?$/);
+  const name = nameAusAdresse(), t = name ? finde(name) : null, suche = $('suche'), swap = location.hash.match(/^#swap(?:\/(\d+))?$/), lager = location.hash === '#trade';
   if (swap && swap[1]) tausch.will = +swap[1];
-  document.title = (swap ? 'Swap duplicates – ' : t ? t.name + ' – ' : '') + 'Lurker TCG Pokédex';
+  document.title = (swap ? 'Swap duplicates – ' : lager ? 'Trade with Lurker – ' : t ? t.name + ' – ' : '') + 'Lurker TCG Pokédex';
   $('suchplatz').append(suche);
-  $('inhalt').replaceChildren(...(swap ? tauschseite() : t ? sammlung(t) : name ? nichtGefunden(name) : startseite()));
-  $('leiste').hidden = !name && !swap;
-  if (!name && !swap) $('suchplatzGross').append(suche);        // auf der Startseite steht die Suche mitten im Titelbild
+  $('inhalt').replaceChildren(...(swap ? tauschseite() : lager ? vorratSeite() : t ? sammlung(t) : name ? nichtGefunden(name) : startseite()));
+  $('leiste').hidden = !name && !swap && !lager;
+  if (!name && !swap && !lager) $('suchplatzGross').append(suche);        // auf der Startseite steht die Suche mitten im Titelbild
   ersteAnzeige = false;
 }
 function zeigeAlter() {
@@ -427,7 +470,7 @@ async function holeStand() {
   const r = await fetch('daten/stand.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
   if (!r.ok) throw new Error('stand.json ' + r.status);
   const d = await r.json();
-  trainer = d.trainer || []; ruhm = d.ruhm || []; laufend = d.set || '';
+  trainer = d.trainer || []; ruhm = d.ruhm || []; laufend = d.set || ''; vorrat = new Map(Object.entries(d.vorrat || {}).map(([nr, v]) => [+nr, v]));
   standZeit = d.zeit ? new Date(d.zeit) : null;
   return d;
 }
